@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "git-mcp": {
+      "command": "node",
+      "args": [
+        "/CHANGE/THIS/PATH/git-mcp-server/dist/index.js",
+        "--allow-dir", "/path/to/your/repo"
+      ]
+    }
+  }
+}
