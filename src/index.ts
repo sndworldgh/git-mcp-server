@@ -105,6 +105,19 @@ function assertSafeCommand(cmd: string): void {
 // ─── Tool definitions ─────────────────────────────────────────────────────────
 
 const TOOLS: Tool[] = [
+  // ── Context ─────────────────────────────────────────────────────────────────
+  {
+    name: "get_context",
+    description:
+      "Returns the allowed working directories and the default starting directory. " +
+      "Always call this first at the start of a session to orient yourself before " +
+      "calling any other tools.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+    },
+  },
+
   // ── File tools ──────────────────────────────────────────────────────────────
   {
     name: "read_file",
@@ -112,7 +125,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Absolute or relative path to the file." },
+        path: { type: "string", description: "Absolute path to the file." },
       },
       required: ["path"],
     },
@@ -123,18 +136,20 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        paths: { type: "array", items: { type: "string" }, description: "List of file paths." },
+        paths: { type: "array", items: { type: "string" }, description: "List of absolute file paths." },
       },
       required: ["paths"],
     },
   },
   {
     name: "list_directory",
-    description: "List files and directories at a given path (non-recursive).",
+    description:
+      "List files and directories at a given path (non-recursive). " +
+      "Always use absolute paths from get_context — do NOT use relative paths.",
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Directory path to list." },
+        path: { type: "string", description: "Absolute directory path to list." },
         show_hidden: { type: "boolean", description: "Include dotfiles. Default false." },
       },
       required: ["path"],
@@ -146,7 +161,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Root directory." },
+        path: { type: "string", description: "Absolute root directory path." },
         max_depth: { type: "number", description: "Max depth (default 4)." },
       },
       required: ["path"],
@@ -158,7 +173,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string" },
+        path: { type: "string", description: "Absolute path to the file." },
         content: { type: "string" },
       },
       required: ["path", "content"],
@@ -172,7 +187,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string" },
+        path: { type: "string", description: "Absolute path to the file." },
         old_str: { type: "string", description: "Exact text to find." },
         new_str: { type: "string", description: "Text to replace it with." },
       },
@@ -184,7 +199,7 @@ const TOOLS: Tool[] = [
     description: "Create a directory (including nested parents).",
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string" } },
+      properties: { path: { type: "string", description: "Absolute path." } },
       required: ["path"],
     },
   },
@@ -193,7 +208,7 @@ const TOOLS: Tool[] = [
     description: "Delete a single file. Will NOT delete directories.",
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string" } },
+      properties: { path: { type: "string", description: "Absolute path to the file." } },
       required: ["path"],
     },
   },
@@ -203,8 +218,8 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        source: { type: "string" },
-        destination: { type: "string" },
+        source: { type: "string", description: "Absolute source path." },
+        destination: { type: "string", description: "Absolute destination path." },
       },
       required: ["source", "destination"],
     },
@@ -215,7 +230,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Directory to search." },
+        path: { type: "string", description: "Absolute directory path to search." },
         pattern: { type: "string", description: "Regex pattern." },
         file_glob: {
           type: "string",
@@ -233,6 +248,7 @@ const TOOLS: Tool[] = [
     description:
       "Run a shell command inside one of the allowed directories. " +
       "Dangerous patterns (rm -rf, sudo, etc.) are blocked. " +
+      "Always provide an absolute path for cwd — use get_context to get valid paths. " +
       "stdout + stderr are returned.",
     inputSchema: {
       type: "object",
@@ -240,7 +256,7 @@ const TOOLS: Tool[] = [
         command: { type: "string" },
         cwd: {
           type: "string",
-          description: "Working directory (must be inside an allowed dir).",
+          description: "Absolute working directory path (must be inside an allowed dir).",
         },
         timeout_ms: {
           type: "number",
@@ -254,10 +270,14 @@ const TOOLS: Tool[] = [
   // ── Git ──────────────────────────────────────────────────────────────────────
   {
     name: "git_status",
-    description: "Show the working tree status of a repository.",
+    description:
+      "Show the working tree status of a repository. " +
+      "repo_path must be an absolute path to the repository root — use get_context to find valid paths.",
     inputSchema: {
       type: "object",
-      properties: { repo_path: { type: "string" } },
+      properties: {
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
+      },
       required: ["repo_path"],
     },
   },
@@ -267,7 +287,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         staged: { type: "boolean", description: "Diff staged (index) changes. Default false." },
         file_path: { type: "string", description: "Limit diff to a specific file." },
         from_ref: { type: "string", description: "Base ref (commit / branch / tag)." },
@@ -282,7 +302,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         max_count: { type: "number", description: "Number of commits (default 20)." },
         branch: { type: "string", description: "Branch to query (default: current)." },
         file_path: { type: "string", description: "Limit to commits touching this file." },
@@ -296,7 +316,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         action: {
           type: "string",
           enum: ["list", "create", "delete", "rename"],
@@ -315,7 +335,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         target: { type: "string", description: "Branch name, commit hash, or tag." },
         create: { type: "boolean", description: "Create the branch if it doesn't exist (-b)." },
       },
@@ -328,7 +348,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         files: {
           type: "array",
           items: { type: "string" },
@@ -344,7 +364,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         message: { type: "string" },
         author_name: { type: "string", description: "Override commit author name." },
         author_email: { type: "string", description: "Override commit author email." },
@@ -358,7 +378,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         remote: { type: "string", description: "Remote name (default: origin)." },
         branch: { type: "string", description: "Branch to push (default: current)." },
         set_upstream: { type: "boolean", description: "Set upstream tracking (-u). Default false." },
@@ -372,7 +392,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         remote: { type: "string", description: "Remote name (default: origin)." },
         branch: { type: "string", description: "Branch to pull (default: current)." },
         rebase: { type: "boolean", description: "Use rebase instead of merge. Default false." },
@@ -386,7 +406,7 @@ const TOOLS: Tool[] = [
     inputSchema: {
       type: "object",
       properties: {
-        repo_path: { type: "string" },
+        repo_path: { type: "string", description: "Absolute path to the git repository root." },
         action: {
           type: "string",
           enum: ["save", "pop", "list", "drop"],
@@ -406,6 +426,19 @@ async function handleTool(
   args: Record<string, unknown>
 ): Promise<string> {
   switch (name) {
+
+    // ── Context ────────────────────────────────────────────────────────────────
+    case "get_context": {
+      return [
+        `Default working directory: ${ALLOWED_DIRS[0]}`,
+        `All allowed directories:`,
+        ...ALLOWED_DIRS.map((d) => `  ${d}`),
+        ``,
+        `Always use these absolute paths when calling any tool.`,
+        `Do NOT use relative paths or assume any other working directory.`,
+      ].join("\n");
+    }
+
     // ── File ──────────────────────────────────────────────────────────────────
     case "read_file": {
       const p = assertSafe(args.path as string);
@@ -551,9 +584,7 @@ async function handleTool(
       }
 
       await search(rootPath);
-      return matches.length > 0
-        ? matches.join("\n")
-        : "No matches found.";
+      return matches.length > 0 ? matches.join("\n") : "No matches found.";
     }
 
     // ── Shell ──────────────────────────────────────────────────────────────────
@@ -607,18 +638,12 @@ async function handleTool(
       const branch = args.branch as string | undefined;
       const filePath = args.file_path as string | undefined;
 
-      const logArgs: Record<string, unknown> = { maxCount };
-      if (branch) logArgs["--"] = [branch];
-
       const log = await g.log(
         filePath ? { maxCount, file: filePath } : { maxCount, ...(branch ? { from: branch } : {}) }
       );
 
       return log.all
-        .map(
-          (c) =>
-            `${c.hash.slice(0, 8)} ${c.date.slice(0, 10)} ${c.author_name}: ${c.message}`
-        )
+        .map((c) => `${c.hash.slice(0, 8)} ${c.date.slice(0, 10)} ${c.author_name}: ${c.message}`)
         .join("\n");
     }
 
@@ -730,7 +755,7 @@ async function handleTool(
       }
       if (action === "list") {
         const list = await g.stashList();
-            return list.all.map((s, i) => `${i}: ${s.message}`).join("\n") || "No stashes.";
+        return list.all.map((s, i) => `${i}: ${s.message}`).join("\n") || "No stashes.";
       }
       if (action === "drop") {
         await g.stash(["drop"]);
@@ -767,10 +792,29 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
-// Log allowed dirs to stderr (visible in LM Studio logs, not sent to model)
+// ─── Process stability ────────────────────────────────────────────────────────
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled rejection:", reason);
+});
+
+// ─── Start ────────────────────────────────────────────────────────────────────
+
 console.error("git-mcp-server starting");
 console.error("Allowed directories:");
 ALLOWED_DIRS.forEach((d) => console.error(`  ${d}`));
+console.error("Default directory:", ALLOWED_DIRS[0]);
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
+try {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  // Keep the process alive
+  await new Promise(() => {});
+} catch (err) {
+  console.error("Fatal server error:", err);
+  process.exit(1);
+}
