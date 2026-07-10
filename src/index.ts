@@ -121,11 +121,13 @@ const TOOLS: Tool[] = [
   // ── File tools ──────────────────────────────────────────────────────────────
   {
     name: "read_file",
-    description: "Read the full contents of a file inside an allowed directory.",
+    description: "Read a file inside an allowed directory. Supports line ranges via start_line and end_line.",
     inputSchema: {
       type: "object",
       properties: {
         path: { type: "string", description: "Absolute path to the file." },
+        start_line: { type: "number", description: "Start line (1-indexed). Defaults to 1." },
+        end_line: { type: "number", description: "End line (1-indexed, inclusive). Defaults to EOF." },
       },
       required: ["path"],
     },
@@ -197,49 +199,37 @@ const TOOLS: Tool[] = [
   {
     name: "create_directory",
     description: "Create a directory (including nested parents).",
-    inputSchema: {
-      type: "object",
-      properties: { path: { type: "string", description: "Absolute path." } },
-      required: ["path"],
-    },
+    inputSchema: { path: { type: "string", description: "Absolute path." } },
+    required: ["path"],
   },
   {
     name: "delete_file",
     description: "Delete a single file. Will NOT delete directories.",
-    inputSchema: {
-      type: "object",
-      properties: { path: { type: "string", description: "Absolute path to the file." } },
-      required: ["path"],
-    },
+    inputSchema: { path: { type: "string", description: "Absolute path to the file." } },
+    required: ["path"],
   },
   {
     name: "move_file",
     description: "Move or rename a file or directory within allowed dirs.",
     inputSchema: {
-      type: "object",
-      properties: {
-        source: { type: "string", description: "Absolute source path." },
-        destination: { type: "string", description: "Absolute destination path." },
-      },
-      required: ["source", "destination"],
+      source: { type: "string", description: "Absolute source path." },
+      destination: { type: "string", description: "Absolute destination path." },
     },
+    required: ["source", "destination"],
   },
   {
     name: "search_files",
     description: "Search for a regex pattern across files in a directory.",
     inputSchema: {
-      type: "object",
-      properties: {
-        path: { type: "string", description: "Absolute directory path to search." },
-        pattern: { type: "string", description: "Regex pattern." },
-        file_glob: {
-          type: "string",
-          description: "Optional glob filter, e.g. '*.ts'. Default: all files.",
-        },
-        max_results: { type: "number", description: "Max matches to return (default 50)." },
+      path: { type: "string", description: "Absolute directory path to search." },
+      pattern: { type: "string", description: "Regex pattern." },
+      file_glob: {
+        type: "string",
+        description: "Optional glob filter, e.g. '*.ts'. Default: all files.",
       },
-      required: ["path", "pattern"],
+      max_results: { type: "number", description: "Max matches to return (default 50)." },
     },
+    required: ["path", "pattern"],
   },
 
   // ── Shell ────────────────────────────────────────────────────────────────────
@@ -442,7 +432,18 @@ async function handleTool(
     // ── File ──────────────────────────────────────────────────────────────────
     case "read_file": {
       const p = assertSafe(args.path as string);
-      return await fs.readFile(p, "utf8");
+      const content = await fs.readFile(p, "utf8");
+      const lines = content.split("\n");
+      
+      // Defaults: start=1, end=lines.length
+      const startIdx = Math.max(1, (args.start_line as number) ?? 1) - 1; // Convert to 0-indexed
+      const endIdx = Math.max(startIdx + 1, (args.end_line as number) ?? lines.length);
+      
+      if (startIdx >= endIdx) {
+        return ""; // Empty range
+      }
+      
+      return lines.slice(startIdx, endIdx).join("\n");
     }
 
     case "read_multiple_files": {
